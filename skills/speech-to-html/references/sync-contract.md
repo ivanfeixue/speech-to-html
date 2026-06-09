@@ -10,7 +10,8 @@ Rules:
 - Every slide has `data-audio-text`.
 - `data-audio-text` matches the source `audio_text`.
 - Each page maps to exactly one audio file.
-- `sync_config.json` and `timestamp_config.json` agree with generated pages.
+- Audio files are present and non-empty.
+- `sync_config.json` and `timestamp_config.json` agree on page count, slide indices, audio file list, and duration fields.
 
 ## Playback Controls
 

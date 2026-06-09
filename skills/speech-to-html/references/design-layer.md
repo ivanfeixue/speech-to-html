@@ -30,4 +30,4 @@ Do not ask the user to hand-write `page_type` as a design requirement. Choose re
 
 ## User Checkpoint
 
-Before generation, show the user a page plan summary with page count, each page's narrative role, visual intent, and audio_text summary.
+Before generation, show the user a page plan summary with page count, page IDs, each page's narrative role, visual intent, and enough exact `audio_text` or source excerpt to verify traceability.

@@ -12,4 +12,4 @@ Commercial providers such as Doubao may be added behind a provider interface. Th
 
 First release render provider: `spetoppt-g1`.
 
-Future render provider: `huashu-design` deck renderer. Keep upstream page records stable so renderer replacement does not change user input.
+Future render provider: `huashu-design` deck renderer. Keep the upstream page-record contract stable so renderer replacement does not change core user input.

@@ -41,7 +41,9 @@ The `spetoppt-g1` adapter may output:
 - cover fields
 - ending fields
 
-These fields are implementation details. User-provided `spetoppt-g1` mappings are accepted, but their renderer fields are hints.
+These fields are implementation details. User-provided `spetoppt-g1` mappings are accepted, and valid renderer fields may be preserved, but they remain adapter hints subject to traceability and design review.
+
+If the adapter cannot represent a design record exactly, it must choose a stable `spetoppt-g1` fallback and report the downgrade.
 
 ## Traceability Rule
 
