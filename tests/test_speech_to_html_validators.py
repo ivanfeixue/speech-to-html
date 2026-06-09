@@ -1,9 +1,11 @@
 import importlib.util
+import json
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
 VALIDATE_MAPPING = ROOT / "skills" / "speech-to-html" / "scripts" / "validate_mapping.py"
+VALIDATE_SYNC = ROOT / "skills" / "speech-to-html" / "scripts" / "validate_sync.py"
 
 
 def load_module(path):
@@ -85,4 +87,45 @@ def test_validate_design_records_accepts_traceable_atoms():
     )
 
     assert result["ok"]
+    assert result["errors"] == []
+
+
+def test_validate_sync_checks_html_audio_and_config(tmp_path):
+    module = load_module(VALIDATE_SYNC)
+    deck = tmp_path / "deck.html"
+    audio_dir = tmp_path / "audio"
+    audio_dir.mkdir()
+
+    deck.write_text(
+        '<div class="slide" data-index="1" data-audio-text="hello"></div>',
+        encoding="utf-8",
+    )
+    (audio_dir / "01.mp3").write_bytes(b"audio")
+
+    config = {
+        "slide_count": 1,
+        "slides": [
+            {
+                "slide_index": 1,
+                "audio_file": "01.mp3",
+                "duration_seconds": 1.2,
+            }
+        ],
+    }
+    (audio_dir / "sync_config.json").write_text(
+        json.dumps(config),
+        encoding="utf-8",
+    )
+    (audio_dir / "timestamp_config.json").write_text(
+        json.dumps(config),
+        encoding="utf-8",
+    )
+
+    result = module.validate_sync(
+        deck,
+        audio_dir,
+        [{"page_id": 1, "audio_text": "hello"}],
+    )
+
+    assert result["ok"] is True
     assert result["errors"] == []
