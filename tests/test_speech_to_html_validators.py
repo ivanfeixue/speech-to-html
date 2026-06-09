@@ -51,6 +51,23 @@ def test_validate_design_records_flags_untraceable_headline():
     assert any("not traceable" in error for error in result["errors"])
 
 
+def test_validate_design_records_rejects_unsupported_shared_cjk_phrase():
+    module = load_module(VALIDATE_MAPPING)
+
+    result = module.validate_design_records(
+        [
+            {
+                "page_id": 1,
+                "audio_text": "保险配置要先看家庭责任。",
+                "content_atoms": {"headline": "家庭退休责任"},
+            }
+        ]
+    )
+
+    assert not result["ok"]
+    assert any("not traceable" in error for error in result["errors"])
+
+
 def test_validate_design_records_accepts_traceable_atoms():
     module = load_module(VALIDATE_MAPPING)
 

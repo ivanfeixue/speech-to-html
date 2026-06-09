@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import Any
 
 
-CJK_RE = re.compile(r"[\u4e00-\u9fff]")
 WHITESPACE_RE = re.compile(r"\s+")
 
 
@@ -50,12 +49,6 @@ def _traceable(atom: str, audio_text: str) -> bool:
     compact_audio = _without_whitespace(audio_text)
     if compact_atom and compact_atom in compact_audio:
         return True
-
-    cjk_chars = CJK_RE.findall(compact_atom)
-    if len(cjk_chars) >= 2:
-        audio_chars = set(CJK_RE.findall(compact_audio))
-        matched = sum(1 for char in cjk_chars if char in audio_chars)
-        return matched >= (len(cjk_chars) / 2)
 
     return False
 
