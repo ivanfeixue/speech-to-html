@@ -163,6 +163,19 @@ def test_validate_sync_fails_when_slide_missing_audio_text(tmp_path):
     assert any("data-audio-text" in error for error in result["errors"])
 
 
+def test_validate_sync_fails_when_slide_missing_data_index(tmp_path):
+    module = load_module(VALIDATE_SYNC)
+    deck, audio_dir = write_sync_fixture(
+        tmp_path,
+        html='<div class="slide" data-audio-text="hello"></div>',
+    )
+
+    result = module.validate_sync(deck, audio_dir)
+
+    assert result["ok"] is False
+    assert any("data-index" in error for error in result["errors"])
+
+
 def test_validate_sync_fails_when_config_slide_index_mismatches_html(tmp_path):
     module = load_module(VALIDATE_SYNC)
     slides = [
@@ -216,6 +229,20 @@ def test_validate_sync_fails_when_record_page_id_mismatches_html_index(tmp_path)
 
     assert result["ok"] is False
     assert any("page_id" in error and "data-index" in error for error in result["errors"])
+
+
+def test_validate_sync_fails_when_record_audio_text_mismatches_html(tmp_path):
+    module = load_module(VALIDATE_SYNC)
+    deck, audio_dir = write_sync_fixture(tmp_path)
+
+    result = module.validate_sync(
+        deck,
+        audio_dir,
+        [{"page_id": 1, "audio_text": "different"}],
+    )
+
+    assert result["ok"] is False
+    assert any("audio_text" in error and "data-audio-text" in error for error in result["errors"])
 
 
 def test_validate_sync_reads_utf8_bom_json(tmp_path):
