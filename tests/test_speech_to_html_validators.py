@@ -90,10 +90,139 @@ def test_validate_design_records_accepts_traceable_atoms():
     assert result["errors"] == []
 
 
+def write_sync_fixture(
+    tmp_path,
+    html='<div class="slide" data-index="1" data-audio-text="hello"></div>',
+    sync_slides=None,
+    timestamp_slides=None,
+):
+    deck = tmp_path / "deck.html"
+    audio_dir = tmp_path / "audio"
+    audio_dir.mkdir()
+
+    deck.write_text(html, encoding="utf-8")
+    (audio_dir / "01.mp3").write_bytes(b"audio")
+
+    if sync_slides is None:
+        sync_slides = [
+            {
+                "slide_index": 1,
+                "audio_file": "01.mp3",
+                "duration_seconds": 1.2,
+            }
+        ]
+    if timestamp_slides is None:
+        timestamp_slides = [
+            {
+                "slide_index": 1,
+                "audio_file": "01.mp3",
+                "duration_seconds": 1.2,
+            }
+        ]
+
+    config = {
+        "slide_count": 1,
+        "slides": sync_slides,
+    }
+    timestamp_config = {
+        "slide_count": 1,
+        "slides": timestamp_slides,
+    }
+    (audio_dir / "sync_config.json").write_text(json.dumps(config), encoding="utf-8")
+    (audio_dir / "timestamp_config.json").write_text(
+        json.dumps(timestamp_config),
+        encoding="utf-8",
+    )
+    return deck, audio_dir
+
+
 def test_validate_sync_checks_html_audio_and_config(tmp_path):
+    module = load_module(VALIDATE_SYNC)
+    deck, audio_dir = write_sync_fixture(tmp_path)
+
+    result = module.validate_sync(
+        deck,
+        audio_dir,
+        [{"page_id": 1, "audio_text": "hello"}],
+    )
+
+    assert result["ok"] is True
+    assert result["errors"] == []
+
+
+def test_validate_sync_fails_when_slide_missing_audio_text(tmp_path):
+    module = load_module(VALIDATE_SYNC)
+    deck, audio_dir = write_sync_fixture(
+        tmp_path,
+        html='<div class="slide" data-index="1"></div>',
+    )
+
+    result = module.validate_sync(deck, audio_dir)
+
+    assert result["ok"] is False
+    assert any("data-audio-text" in error for error in result["errors"])
+
+
+def test_validate_sync_fails_when_config_slide_index_mismatches_html(tmp_path):
+    module = load_module(VALIDATE_SYNC)
+    slides = [
+        {
+            "slide_index": 2,
+            "audio_file": "01.mp3",
+            "duration_seconds": 1.2,
+        }
+    ]
+    deck, audio_dir = write_sync_fixture(
+        tmp_path,
+        sync_slides=slides,
+        timestamp_slides=slides,
+    )
+
+    result = module.validate_sync(deck, audio_dir)
+
+    assert result["ok"] is False
+    assert any("slide_index" in error and "HTML" in error for error in result["errors"])
+
+
+def test_validate_sync_fails_when_config_slide_missing_duration(tmp_path):
+    module = load_module(VALIDATE_SYNC)
+    slides = [
+        {
+            "slide_index": 1,
+            "audio_file": "01.mp3",
+        }
+    ]
+    deck, audio_dir = write_sync_fixture(
+        tmp_path,
+        sync_slides=slides,
+        timestamp_slides=slides,
+    )
+
+    result = module.validate_sync(deck, audio_dir)
+
+    assert result["ok"] is False
+    assert any("duration" in error for error in result["errors"])
+
+
+def test_validate_sync_fails_when_record_page_id_mismatches_html_index(tmp_path):
+    module = load_module(VALIDATE_SYNC)
+    deck, audio_dir = write_sync_fixture(tmp_path)
+
+    result = module.validate_sync(
+        deck,
+        audio_dir,
+        [{"page_id": 2, "audio_text": "hello"}],
+    )
+
+    assert result["ok"] is False
+    assert any("page_id" in error and "data-index" in error for error in result["errors"])
+
+
+def test_validate_sync_reads_utf8_bom_json(tmp_path):
     module = load_module(VALIDATE_SYNC)
     deck = tmp_path / "deck.html"
     audio_dir = tmp_path / "audio"
+    records = tmp_path / "records.json"
     audio_dir.mkdir()
 
     deck.write_text(
@@ -101,7 +230,6 @@ def test_validate_sync_checks_html_audio_and_config(tmp_path):
         encoding="utf-8",
     )
     (audio_dir / "01.mp3").write_bytes(b"audio")
-
     config = {
         "slide_count": 1,
         "slides": [
@@ -114,17 +242,21 @@ def test_validate_sync_checks_html_audio_and_config(tmp_path):
     }
     (audio_dir / "sync_config.json").write_text(
         json.dumps(config),
-        encoding="utf-8",
+        encoding="utf-8-sig",
     )
     (audio_dir / "timestamp_config.json").write_text(
         json.dumps(config),
-        encoding="utf-8",
+        encoding="utf-8-sig",
+    )
+    records.write_text(
+        json.dumps({"pages": [{"page_id": 1, "audio_text": "hello"}]}),
+        encoding="utf-8-sig",
     )
 
     result = module.validate_sync(
         deck,
         audio_dir,
-        [{"page_id": 1, "audio_text": "hello"}],
+        module.load_records(records),
     )
 
     assert result["ok"] is True
