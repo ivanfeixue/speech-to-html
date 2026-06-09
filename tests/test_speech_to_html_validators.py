@@ -1,11 +1,14 @@
 import importlib.util
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
 VALIDATE_MAPPING = ROOT / "skills" / "speech-to-html" / "scripts" / "validate_mapping.py"
 VALIDATE_SYNC = ROOT / "skills" / "speech-to-html" / "scripts" / "validate_sync.py"
+BUILD_SPEECH_DECK = ROOT / "skills" / "speech-to-html" / "scripts" / "build_speech_deck.py"
 
 
 def load_module(path):
@@ -288,3 +291,84 @@ def test_validate_sync_reads_utf8_bom_json(tmp_path):
 
     assert result["ok"] is True
     assert result["errors"] == []
+
+
+def test_build_speech_deck_stdout_is_json_and_logs_go_to_stderr(tmp_path):
+    spetoppt_scripts = tmp_path / "spetoppt"
+    spetoppt_scripts.mkdir()
+    (spetoppt_scripts / "generate_ppt.py").write_text(
+        """
+def parse_mapping(mapping_text):
+    print("parse log")
+    return [{"audio": mapping_text.strip()}]
+
+
+def generate_all(**kwargs):
+    print("generate log")
+    return {"quality_errors": [], "pages": len(kwargs["pages"])}
+""".strip(),
+        encoding="utf-8",
+    )
+    mapping = tmp_path / "mapping.md"
+    mapping.write_text("hello", encoding="utf-8")
+
+    completed = subprocess.run(
+        [
+            sys.executable,
+            str(BUILD_SPEECH_DECK),
+            "--mapping",
+            str(mapping),
+            "--output-dir",
+            str(tmp_path / "out"),
+            "--no-audio",
+            "--spetoppt-scripts",
+            str(spetoppt_scripts),
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+
+    assert completed.returncode == 0
+    assert json.loads(completed.stdout) == {"quality_errors": [], "pages": 1}
+    assert "parse log" in completed.stderr
+    assert "generate log" in completed.stderr
+
+
+def test_build_speech_deck_quality_errors_exit_nonzero(tmp_path):
+    spetoppt_scripts = tmp_path / "spetoppt"
+    spetoppt_scripts.mkdir()
+    (spetoppt_scripts / "generate_ppt.py").write_text(
+        """
+def parse_mapping(mapping_text):
+    return []
+
+
+def generate_all(**kwargs):
+    return {"quality_errors": ["bad"]}
+""".strip(),
+        encoding="utf-8",
+    )
+    mapping = tmp_path / "mapping.md"
+    mapping.write_text("hello", encoding="utf-8")
+
+    completed = subprocess.run(
+        [
+            sys.executable,
+            str(BUILD_SPEECH_DECK),
+            "--mapping",
+            str(mapping),
+            "--output-dir",
+            str(tmp_path / "out"),
+            "--spetoppt-scripts",
+            str(spetoppt_scripts),
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+
+    assert completed.returncode == 1
+    assert json.loads(completed.stdout)["quality_errors"] == ["bad"]

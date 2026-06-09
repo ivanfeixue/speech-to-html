@@ -4,6 +4,9 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
+import importlib.util
+import io
 import json
 import sys
 from pathlib import Path
@@ -22,9 +25,13 @@ def import_spetoppt(spetoppt_scripts: Path) -> tuple[Callable[..., Any], Callabl
     if scripts_path not in sys.path:
         sys.path.insert(0, scripts_path)
 
-    from generate_ppt import generate_all, parse_mapping
+    spec = importlib.util.spec_from_file_location("speech_to_html_spetoppt_generate_ppt", generate_ppt)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot import {generate_ppt}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
 
-    return generate_all, parse_mapping
+    return module.parse_mapping, module.generate_all
 
 
 def build(
@@ -36,7 +43,7 @@ def build(
     auto_audio: bool,
     spetoppt_scripts: Path,
 ) -> dict:
-    generate_all, parse_mapping = import_spetoppt(spetoppt_scripts)
+    parse_mapping, generate_all = import_spetoppt(spetoppt_scripts)
 
     mapping_text = mapping.read_text(encoding="utf-8")
     pages = parse_mapping(mapping_text)
@@ -66,15 +73,20 @@ def main() -> int:
     parser.add_argument("--spetoppt-scripts", default=DEFAULT_SPETOPPT, type=Path)
     args = parser.parse_args()
 
-    result = build(
-        mapping=args.mapping,
-        output_dir=args.output_dir,
-        title=args.title,
-        style=args.style,
-        voice=args.voice,
-        auto_audio=not args.no_audio,
-        spetoppt_scripts=args.spetoppt_scripts,
-    )
+    captured = io.StringIO()
+    with contextlib.redirect_stdout(captured):
+        result = build(
+            mapping=args.mapping,
+            output_dir=args.output_dir,
+            title=args.title,
+            style=args.style,
+            voice=args.voice,
+            auto_audio=not args.no_audio,
+            spetoppt_scripts=args.spetoppt_scripts,
+        )
+    logs = captured.getvalue()
+    if logs:
+        print(logs, file=sys.stderr, end="")
 
     print(json.dumps(result, ensure_ascii=False, indent=2, default=str))
     return 1 if result.get("quality_errors") else 0
