@@ -1,0 +1,7 @@
+interface:
+  display_name: "Speech To HTML"
+  short_description: "Turn spoken scripts into synced HTML decks."
+  default_prompt: "Use $speech-to-html to turn this spoken script into a synced HTML presentation deck."
+
+policy:
+  allow_implicit_invocation: true
